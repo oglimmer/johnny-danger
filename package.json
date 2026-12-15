@@ -1,0 +1,11 @@
+{
+  "name": "johnny-danger",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test",
+    "build": "node build.js"
+  }
+}

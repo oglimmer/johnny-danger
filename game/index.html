@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#020529">
+  <title>Johnny Danger</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="preload" as="image" href="art/title.png">
+</head>
+<body>
+  <main>
+    <div id="playfield" hidden>
+      <canvas width="480" height="270" id="scene" aria-label="Spaceship platformer. Collect the gold keycard and reach the airlock on each deck."></canvas>
+      <div id="status" role="status" class="sr"></div>
+    </div>
+    <section id="title" aria-label="Johnny Danger">
+      <div class="cover"></div>
+      <div id="stars"></div>
+      <div id="menu">
+        <h1><canvas id="logo" width="136" height="65">Johnny Danger</canvas></h1>
+        <button class="primary" data-action="start" data-icon="play" aria-label="Start game"></button>
+        <button data-action="help" data-icon="pad" aria-label="Controls"></button>
+      </div>
+    </section>
+    <nav>
+      <button class="square" hidden id="pause" data-action="pause" aria-label="Pause" data-icon="pause"></button>
+      <button class="square" id="sound" data-action="sound" aria-label="Mute" data-icon="sound"></button>
+      <button class="square" id="expand" data-action="expand" aria-label="Fullscreen" data-icon="expand"></button>
+    </nav>
+    <div id="touch" hidden>
+      <div id="directions">
+        <button data-key="left" data-icon="left" aria-label="Left"></button>
+        <button data-key="up" data-icon="up" aria-label="Climb up"></button>
+        <button data-key="right" data-icon="right" aria-label="Right"></button>
+        <button data-key="down" data-icon="down" aria-label="Climb down"></button>
+      </div>
+      <div id="actions">
+        <button data-key="bomb" data-icon="bomb" aria-label="Bomb"></button>
+        <button data-key="fire" data-icon="shot" aria-label="Shoot"></button>
+        <button data-key="jump" data-icon="up" aria-label="Jump"></button>
+      </div>
+    </div>
+    <div id="overlay" hidden>
+      <section role="dialog" aria-modal="true" aria-labelledby="heading" id="panel">
+        <h2 id="heading"></h2>
+        <div id="help" hidden>
+          <div class="hint">Find the gold keycard on each deck and walk through the glowing door.</div>
+          <table>
+            <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr></thead>
+            <tbody>
+              <tr><th>Move</th><td>← → / A D</td><td>Stick / D-pad</td></tr>
+              <tr><th>Climb</th><td>↑ ↓ / W S</td><td>Stick / D-pad</td></tr>
+              <tr><th>Jump</th><td>Space</td><td>A</td></tr>
+              <tr><th>Shoot ×6</th><td>X / J</td><td>X</td></tr>
+              <tr><th>Bomb ×3</th><td>C / K</td><td>B</td></tr>
+              <tr><th>Pause</th><td>Esc / P</td><td>Start</td></tr>
+            </tbody>
+          </table>
+          <div class="hint">On touchscreens use the arrows on the left and action buttons on the right.</div>
+        </div>
+        <div id="options"></div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

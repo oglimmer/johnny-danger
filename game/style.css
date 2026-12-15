@@ -1,0 +1,511 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+[hidden] {
+  display: none !important;
+}
+:root {
+  color-scheme: dark;
+  --u: min(1vw, 1.9dvh);
+  --safe: max(2vw, env(safe-area-inset-right));
+}
+body {
+  margin: 0;
+  background: #020426;
+  color: white;
+  font:
+    bold 16px/1.4 ui-monospace,
+    'Courier New',
+    monospace;
+  overflow: hidden;
+}
+main,
+#title,
+.cover,
+#stars,
+#overlay,
+#playfield {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cover {
+  background: url(art/title.png) center bottom / 100% 100% no-repeat;
+}
+#stars {
+  pointer-events: none;
+}
+#stars i {
+  position: absolute;
+  background: currentColor;
+  animation: twinkle 3s infinite steps(6);
+  width: 3px;
+  height: 3px;
+}
+#stars i.big:before,
+#stars i.big:after {
+  content: '';
+  position: absolute;
+  background: currentColor;
+  inset: 0 -4px;
+}
+#stars i.big:after {
+  inset: -4px 0;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+#menu {
+  position: absolute;
+  top: 44.9%;
+  left: 21.9%;
+  width: calc(38 * var(--u));
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(1.4 * var(--u));
+}
+h1,
+h2 {
+  margin: 0;
+  width: 100%;
+}
+h1 {
+  margin-bottom: calc(1.4 * var(--u));
+}
+canvas {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+button {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  position: relative;
+  background: #03031e;
+  color: white;
+  outline: none;
+  border: none;
+  --p: clamp(2px, calc(0.24 * var(--u)), 5px);
+  --edge: #98caff;
+  --mid: #304779;
+  --base: #132458;
+  --dark: #071444;
+  --shine: #4b6ab0;
+  --shadow: #070826;
+  clip-path: polygon(
+    0 18%,
+    3% 18%,
+    3% 6%,
+    6% 6%,
+    6% 0,
+    94% 0,
+    94% 6%,
+    97% 6%,
+    97% 18%,
+    100% 18%,
+    100% 82%,
+    97% 82%,
+    97% 94%,
+    94% 94%,
+    94% 100%,
+    6% 100%,
+    6% 94%,
+    3% 94%,
+    3% 82%,
+    0 82%
+  );
+}
+button:before,
+button:after {
+  content: '';
+  position: absolute;
+  inset: var(--p);
+  background: var(--edge);
+  clip-path: inherit;
+}
+button:after {
+  inset: calc(2 * var(--p));
+  background: linear-gradient(
+    to bottom,
+    var(--shine) 0 7%,
+    var(--mid) 7% 46%,
+    var(--base) 46% 88%,
+    var(--dark) 88% 100%
+  );
+}
+button canvas {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+#menu button,
+#options button {
+  width: 63%;
+  aspect-ratio: 4.48;
+  filter: drop-shadow(0 4px #010219);
+}
+#menu button canvas,
+#options button canvas {
+  width: 78%;
+  margin-bottom: 1%;
+  filter: drop-shadow(0 var(--p) var(--shadow));
+}
+button.primary {
+  --edge: #fff294;
+  --shine: #ffef77;
+  --mid: #ffca30;
+  --base: #ffad18;
+  --dark: #ee610f;
+  --shadow: #ffde55;
+}
+button:focus-visible,
+button.selected {
+  --edge: #fff;
+  filter: brightness(1.25) !important;
+  transform: scale(1.045);
+}
+@media (hover: hover) {
+  button:hover {
+    filter: brightness(1.23) !important;
+    transform: scale(1.04);
+  }
+}
+button:active,
+button.pressed {
+  transform: translateY(3px);
+  filter: brightness(1.4) !important;
+}
+nav {
+  display: flex;
+  position: absolute;
+  top: max(env(safe-area-inset-top), 1.8vw);
+  right: var(--safe);
+  gap: clamp(6px, 0.75vw, 16px);
+}
+.square,
+#touch button {
+  width: clamp(40px, calc(3.75 * var(--u)), 72px);
+  aspect-ratio: 1;
+  --edge: #7795d8;
+  --mid: #172451;
+  --shine: #334576;
+  --base: #0c1741;
+  clip-path: polygon(
+    0 14%,
+    7% 14%,
+    7% 7%,
+    14% 7%,
+    14% 0,
+    86% 0,
+    86% 7%,
+    93% 7%,
+    93% 14%,
+    100% 14%,
+    100% 86%,
+    93% 86%,
+    93% 93%,
+    86% 93%,
+    86% 100%,
+    14% 100%,
+    14% 93%,
+    7% 93%,
+    7% 86%,
+    0 86%
+  );
+}
+.square canvas,
+#touch button canvas {
+  width: 52%;
+}
+#playfield {
+  display: grid;
+  place-items: center;
+  background: #020319;
+}
+#scene {
+  width: min(100vw, 177.778dvh);
+  aspect-ratio: 16/9;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#overlay {
+  background: #01041ac7;
+  display: grid;
+  place-items: center;
+  z-index: 4;
+}
+#panel {
+  width: min(480px, 91vw);
+  padding: clamp(14px, 3.8vh, 38px) 20px;
+  box-shadow:
+    0 0 0 3px #82caff,
+    0 0 0 8px #00021f,
+    0 10px 0 8px #00021f,
+    inset 0 0 0 4px #223a79;
+  background: linear-gradient(#142555, #070d33);
+  text-align: center;
+  max-height: 91dvh;
+  overflow: auto;
+}
+#panel,
+#panel * {
+  touch-action: pan-y;
+}
+h2 canvas {
+  width: auto;
+  height: clamp(20px, 4dvh, 32px);
+  max-width: 100%;
+  margin: auto;
+  filter: drop-shadow(0 4px #05082a);
+}
+#options {
+  display: grid;
+  justify-items: center;
+  gap: 1.3vh;
+  margin-top: 3vh;
+}
+#options button {
+  width: min(300px, 100%);
+  --p: 3px;
+}
+#help {
+  font-size: clamp(12px, min(3.5vw, 2.4dvh), 16px);
+}
+.hint {
+  margin: 2vh 0;
+  color: #cee4ff;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  line-height: 1.85;
+}
+thead {
+  color: #5cefff;
+}
+tbody tr:nth-child(odd) {
+  background: #ffffff0b;
+}
+th:first-child {
+  text-align: left;
+  padding-left: 4px;
+  color: #ffdd73;
+}
+#touch {
+  position: absolute;
+  bottom: max(2dvh, env(safe-area-inset-bottom));
+  inset-inline: max(2vw, env(safe-area-inset-left)) var(--safe);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  --s: clamp(38px, min(12vw, 12dvh), 72px);
+}
+#touch > div {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: repeat(3, var(--s));
+  grid-template-rows: repeat(3, calc(var(--s) * 0.8));
+  align-items: center;
+  opacity: 0.81;
+}
+#touch button {
+  width: var(--s);
+  --p: 2px;
+}
+[data-key='up'] {
+  grid-area: 1/2;
+}
+[data-key='down'] {
+  grid-area: 3/2;
+}
+[data-key='left'] {
+  grid-area: 2/1;
+}
+[data-key='right'] {
+  grid-area: 2/3;
+}
+[data-key='jump'] {
+  grid-area: 1/3;
+  --edge: #7dffda !important;
+  --mid: #157983 !important;
+  --base: #134565 !important;
+}
+[data-key='bomb'] {
+  grid-area: 2/1;
+}
+[data-key='fire'] {
+  grid-area: 3/3;
+  --mid: #c03358 !important;
+  --base: #791446 !important;
+}
+@media (min-aspect-ratio: 2/1) {
+  .cover {
+    background-size: 100% 110%;
+  }
+  #menu {
+    width: 37vw;
+    top: 45%;
+    gap: 1.2vh;
+  }
+  h1 {
+    width: min(100%, 85vh);
+    margin-bottom: 1vh;
+  }
+  #menu button {
+    width: min(63%, 52vh);
+  }
+}
+@media (max-aspect-ratio: 7/5) {
+  .cover {
+    background-size: 100% 86%;
+    mask-image: linear-gradient(transparent 14%, black 21%);
+  }
+  #menu {
+    top: 49%;
+    width: 39vw;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .cover {
+    background-size: 140% auto;
+    background-position: right bottom;
+    mask-image: linear-gradient(transparent 0, #000 22%);
+    height: 79vw;
+    top: auto;
+  }
+  #menu {
+    top: calc((100dvh - 60vw) / 2);
+    left: 50%;
+    width: min(82vw, 60dvh);
+    gap: 1.35dvh;
+  }
+  h1 {
+    width: min(100%, 64dvh);
+    margin-bottom: 0.75dvh;
+  }
+  #menu button {
+    width: min(75%, 40dvh);
+  }
+  nav {
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+  }
+  #touch {
+    bottom: 9dvh;
+  }
+  main.playing #playfield {
+    bottom: 24dvh;
+  }
+}
+@media (min-aspect-ratio: 3/4) and (max-aspect-ratio: 1/1) {
+  .cover {
+    background-size: 115% auto;
+    height: 65vw;
+  }
+  #menu {
+    top: 29%;
+    width: min(53dvh, calc(93dvh - 51vw));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  nav {
+    top: max(4px, env(safe-area-inset-top));
+    right: max(6px, env(safe-area-inset-right));
+  }
+  .square {
+    width: 34px;
+  }
+  main.playing #sound,
+  main.playing #expand {
+    display: none;
+  }
+  #options {
+    margin-top: 2vh;
+  }
+  #options button {
+    width: 210px;
+  }
+  #panel {
+    padding-block: 10px;
+  }
+  table {
+    line-height: 1.4;
+  }
+  .hint {
+    margin: 1vh 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #stars i {
+    animation: none;
+  }
+}
+
+main.playing nav {
+  top: max(5px, env(safe-area-inset-top));
+  right: max(7px, env(safe-area-inset-right));
+}
+main.playing nav .square {
+  width: clamp(32px, 3.8vw, 7.5dvh);
+}
+/* Thumb controls sit beside the playfield on phones, below it on tablets. */
+@media (orientation: landscape) and (min-aspect-ratio: 7/5) {
+  main.touch {
+    --s: clamp(36px, min(5.3vw, 11dvh), 72px);
+    --rail: max(calc(3 * var(--s) + 10px), env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  main.touch #touch {
+    --s: inherit;
+    inset-inline: calc((var(--rail) - 3 * var(--s)) / 2);
+    bottom: max(7dvh, env(safe-area-inset-bottom));
+  }
+  main.touch #scene {
+    width: min(calc(100vw - 2 * var(--rail)), 177.778dvh);
+  }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 7/5) {
+  main.touch #playfield {
+    bottom: 25dvh;
+  }
+  main.touch #scene {
+    width: min(100vw, 133dvh);
+  }
+  main.touch #touch {
+    --s: clamp(36px, 8.4dvh, 70px);
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #help {
+    font-size: min(3.2dvh, 14px);
+  }
+  #panel {
+    width: min(86vw, 580px);
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  #menu button {
+    min-height: 44px;
+  }
+  #touch {
+    --s: clamp(42px, min(13vw, 9dvh), 76px);
+  }
+}
