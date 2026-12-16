@@ -1,30 +1,68 @@
-import { World, stepTime } from './world.js'
+import { World, stepTime, crewCount } from './world.js'
+import { decks, perks } from './decks.js'
+import { Score } from './score.js'
 import { bindings, Input, gamepadInput } from './controls.js'
 import { logo, label } from './lettering.js'
-import { render } from './render.js'
+import { render, departure } from './render.js'
 
 const $ = (id) => document.getElementById(id)
 const main = document.querySelector('main')
 const ctx = $('scene').getContext('2d', { alpha: false })
-const bay = new Image()
-bay.src = 'art/bay.png'
 const backgrounds = []
-bay.onload = () => {
-  for (const hue of [0, 55, -42]) {
-    const background = document.createElement('canvas')
-    background.width = 480
-    background.height = 270
-    const c = background.getContext('2d')
-    c.filter = 'hue-rotate(' + hue + 'deg) brightness(78%)'
-    c.drawImage(bay, 0, 0, 480, 270)
-    backgrounds.push(background)
+function loadArt(src, first, count) {
+  const image = new Image()
+  image.onload = () => {
+    for (let i = 0; i < count; i++) {
+      const background = document.createElement('canvas')
+      background.width = 480
+      background.height = 270
+      const c = background.getContext('2d')
+      const h = image.height / count
+      c.drawImage(image, 0, h * i, image.width, h, 0, 0, 480, 270)
+      c.fillStyle = first ? '#04042755' : '#04042738'
+      c.fillRect(0, 0, 480, 270)
+      backgrounds[first + i] = background
+    }
+    draw()
   }
-  draw()
+  image.src = src
+}
+loadArt('art/bay.png', 0, 1)
+loadArt('art/sectors.png', 1, 3)
+const saveKey = 'johnny-danger-campaign-1'
+function readSave() {
+  try {
+    const data = JSON.parse(window.localStorage.getItem(saveKey))
+    if (
+      Array.isArray(data) &&
+      data.length <= decks.length &&
+      data.every((r) => Number.isFinite(r?.time) && r.time > 0)
+    )
+      return data
+  } catch {}
+  return []
+}
+const records = readSave()
+function checkpoint() {
+  try {
+    window.localStorage.setItem(saveKey, JSON.stringify(records))
+  } catch {
+    world.lastClear = 'Storage unavailable / Session save only'
+  }
+}
+function refreshMenu() {
+  const start = document.querySelector('[data-action=start]')
+  const text = records.length === decks.length ? 'Play again' : records.length ? 'Continue' : 'Start game'
+  start.setAttribute('aria-label', text)
+  label(start, text, 'play')
+  $('log').hidden = !records.length
+  $('menu').classList.toggle('saved', !!records.length)
 }
 logo($('logo').getContext('2d'))
 for (const button of document.querySelectorAll('button')) {
   label(button, button.matches('#menu button') ? button.getAttribute('aria-label') : '', button.dataset.icon)
 }
+refreshMenu()
 for (let i = 0; i < 54; i++) {
   const star = document.createElement('i')
   star.style.cssText =
@@ -43,7 +81,16 @@ for (let i = 0; i < 54; i++) {
 
 let audio,
   muted = false
+const score = new Score()
+let music = true
 const tones = {
+  dash: [980, 610, 320],
+  boost: [370, 560, 780],
+  rescue: [523, 659, 784, 1047],
+  switch: [330, 494, 660],
+  pulse: [255, 190, 115],
+  ready: [688],
+
   start: [330, 520, 660],
   move: [520],
   jump: [200, 380],
@@ -93,23 +140,96 @@ const input = new Input((key) => {
     return
   }
   if (key === 'pause' || key === 'bomb') {
-    if (mode === 'controls') show(back)
+    if (mode === 'controls' || mode === 'log') show(back)
     else if (mode === 'paused') show('playing')
     else if (mode !== 'title') show('title')
     else if (key === 'pause') act('start')
     return
   }
   const buttons = choices()
+  if (mode === 'log' && ['up', 'down', 'right', 'left'].includes(key)) {
+    document.activeElement?.blur()
+    const delta = { up: -4, down: 4, left: -1, right: 1 }[key]
+    selection = (selection + delta + buttons.length * 4) % buttons.length
+    selectEntry()
+    sound('move')
+    return
+  }
   if (key === 'down' || key === 'up') {
     document.activeElement?.blur()
     selection = (selection + (key === 'down' ? 1 : -1) + buttons.length) % buttons.length
     buttons.forEach((b, i) => b.classList.toggle('selected', selection === i))
+    buttons[selection].scrollIntoView?.({ block: 'nearest' })
     sound('move')
   }
   if (key === 'confirm' || key === 'jump') act(buttons[selection].dataset.action)
 })
-const choices = () =>
-  Array.from(document.querySelectorAll(mode === 'title' ? '#menu button' : '#options button'))
+function choices() {
+  const css =
+    mode === 'title' ? '#menu button' : mode === 'log' ? '#tiles button, #options button' : '#options button'
+  return Array.from(document.querySelectorAll(css)).filter((b) => !b.hidden && !b.disabled)
+}
+function selectEntry() {
+  const buttons = choices()
+  buttons.forEach((b, i) => b.classList.toggle('selected', selection === i))
+  const selected = buttons[selection]
+  if (!selected) return
+  const i = Number(selected.dataset.action.split('-')[1])
+  if (!decks[i]) return
+  const r = records[i]
+  $('details').textContent =
+    decks[i].name +
+    ' · ' +
+    (r ? r.time.toFixed(1) + 's best' : 'Uncleared') +
+    ' · ' +
+    decks[i].par +
+    's target'
+}
+function chart() {
+  $('tiles').replaceChildren()
+  decks.forEach((d, i) => {
+    const r = records[i]
+    const b = document.createElement('button')
+    b.disabled = i > records.length
+    b.dataset.action = 'deck-' + i
+    b.setAttribute('aria-label', 'Deck ' + (i + 1) + ' ' + d.name)
+    const num = document.createElement('strong')
+    num.textContent = b.disabled ? '–' : String(i + 1).padStart(2, '0')
+    b.append(num)
+    const badges = document.createElement('span')
+    for (const [ok, color] of [
+      [r?.crew, '#68ffce'],
+      [r?.clean, '#ffe45b'],
+      [r?.time <= d.par, '#ff93ec'],
+    ]) {
+      const gem = document.createElement('i')
+      gem.style.background = ok ? color : '#10132e'
+      badges.append(gem)
+    }
+    b.append(badges)
+    b.onpointerenter = () => {
+      if (!b.disabled) {
+        selection = i
+        selectEntry()
+      }
+    }
+    b.onfocus = () => {
+      selection = i
+      selectEntry()
+    }
+    $('tiles').append(b)
+  })
+  $('perks').replaceChildren()
+  const count = crewCount(records)
+  for (const [n, name, description] of perks) {
+    const row = document.createElement('div')
+    row.textContent = (count >= n ? '✓ ' : n + ' bots · ') + name + ' — ' + description
+    if (count >= n) row.className = 'earned'
+    $('perks').append(row)
+  }
+  selection = back === 'title' ? Math.min(records.length, decks.length - 1) : world.index
+  selectEntry()
+}
 function show(next) {
   mode = next
   selection = 0
@@ -117,8 +237,9 @@ function show(next) {
   accumulator = 0
   document.activeElement?.blur()
   document.querySelectorAll('.selected').forEach((el) => el.classList.remove('selected'))
+  if (mode === 'title') refreshMenu()
   const playing = mode === 'playing'
-  const inGame = mode !== 'title' && (mode !== 'controls' || back !== 'title')
+  const inGame = mode !== 'title' && (!['log', 'controls'].includes(mode) || back !== 'title')
   main.classList.toggle('playing', inGame)
   $('title').hidden = inGame
   $('playfield').hidden = !inGame
@@ -127,17 +248,26 @@ function show(next) {
   $('overlay').hidden = mode === 'title' || playing
   $('title').inert = $('playfield').inert = document.querySelector('nav').inert = !$('overlay').hidden
   if (!$('overlay').hidden) {
+    const count = crewCount(records)
     const screens = {
+      log: ['Deck log', ['Back', 'back']],
       controls: ['Controls', ['Back', 'back']],
       paused: [
         'Paused',
         ['Resume', 'resume'],
         ['Controls', 'help'],
-        ['Restart', 'start'],
+        ['Retry deck', 'retry'],
+        ['Deck log', 'log'],
+        [music ? 'Music on' : 'Music off', 'music'],
         ['Main menu', 'menu'],
       ],
-      won: ['Ship escaped', ['Play again', 'start'], ['Main menu', 'menu']],
-      lost: ['Game over', ['Retry', 'start'], ['Main menu', 'menu']],
+      won: [
+        count === decks.length ? 'All aboard' : 'Ship escaped',
+        ['Deck log', 'log'],
+        ['Play again', 'start'],
+        ['Main menu', 'menu'],
+      ],
+      lost: ['Suit offline', ['Retry deck', 'retry'], ['Deck log', 'log'], ['Main menu', 'menu']],
     }
     const [heading, ...actions] = screens[mode]
     $('heading').ariaLabel = heading
@@ -152,12 +282,52 @@ function show(next) {
       label(button, text)
       $('options').append(button)
     }
+    $('departure').hidden = mode !== 'won'
+    $('panel').dataset.screen = mode
+    $('chart').hidden = mode !== 'log'
+    $('summary').hidden = mode === 'controls'
+    const summary = {
+      paused: world
+        ? world.deck.name +
+          ' · ' +
+          world.time.toFixed(1) +
+          's / ' +
+          world.deck.par +
+          's · ' +
+          world.crew +
+          ' bots'
+        : '',
+      lost: world ? 'Deck ' + (world.index + 1) + ' · ' + world.deck.tip : '',
+      won:
+        count === decks.length
+          ? 'All twelve bots made it to the shuttle. The whole crew is going home.'
+          : 'Sentinel defeated. ' + count + ' of 12 bots came home. Replay decks to rescue the others.',
+    }
+    $('summary').textContent = summary[mode] || ''
+    if (mode === 'log') {
+      chart()
+      const legend = $('summary')
+      legend.textContent = count + '/' + decks.length + ' bots'
+      for (const [text, color] of [
+        ['Rescue', '#68ffce'],
+        ['No damage', '#ffe45b'],
+        ['Speed', '#ff93ec'],
+      ]) {
+        const key = document.createElement('span')
+        key.style.color = color
+        key.textContent = ' ◆ ' + text
+        legend.append(key)
+      }
+    }
     $('panel').scrollTop = 0
   }
 }
 function draw() {
   if (!world) return
-  if (backgrounds.length) render(ctx, world, backgrounds[world.index])
+  const bg = backgrounds[Math.floor(world.index / 3)]
+  if (bg) render(ctx, world, bg, touch ? 'touch' : input.sources.has('pad') ? 'pad' : 'keys')
+  $('dash').hidden = !world.phase
+  $('dash').classList.toggle('spent', !world.player.charge)
   const text =
     'Deck ' +
     (world.index + 1) +
@@ -168,17 +338,32 @@ function draw() {
     ' shots, ' +
     world.stock +
     ' bombs. ' +
-    (world.hasKey ? 'Airlock open.' : 'Find the gold keycard.')
+    world.objective +
+    ' / ' +
+    world.crew +
+    ' rescued.'
   if ($('status').textContent !== text) $('status').textContent = text
 }
 function act(action) {
   unlock()
+  if (action.startsWith('deck-') || action === 'start' || action === 'retry') {
+    const index =
+      action === 'start'
+        ? records.length % decks.length
+        : action === 'retry'
+          ? world.index
+          : Number(action.slice(5))
+    if (index > records.length || !decks[index]) return
+    world = new World(sound, index, records, checkpoint)
+    show('playing')
+    draw()
+    sound('start')
+    return
+  }
   switch (action) {
-    case 'start':
-      world = new World(sound)
-      show('playing')
-      draw()
-      sound('start')
+    case 'log':
+      back = mode
+      show('log')
       break
     case 'menu':
       show('title')
@@ -196,6 +381,14 @@ function act(action) {
     case 'resume':
       show('playing')
       break
+    case 'music': {
+      music = !music
+      const b = document.querySelector('[data-action=music]')
+      b.ariaLabel = music ? 'Music on' : 'Music off'
+      label(b, b.ariaLabel)
+      b.blur()
+      break
+    }
     case 'sound':
       muted = !muted
       $('sound').ariaLabel = muted ? 'Unmute' : 'Mute'
@@ -285,9 +478,11 @@ function frame(now) {
   const elapsed = Math.min(0.1, (now - previous) / 1000)
   previous = now
   if (!document.hidden) {
+    if (mode === 'won') departure($('departure').getContext('2d'), world.crew, now / 1000)
     const pad = controller()
     if (pad || input.sources.has('pad')) input.update('pad', pad ? gamepadInput(pad) : new Set())
-    if (mode === 'playing') {
+    if (mode === 'playing' && backgrounds[Math.floor(world.index / 3)]) {
+      if (audio?.state === 'running' && !muted && music) score.update(audio, world.index)
       accumulator += elapsed
       while (accumulator >= stepTime) {
         world.step(input.held, input.pressed)

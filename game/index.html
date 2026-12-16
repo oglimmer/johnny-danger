@@ -21,6 +21,7 @@
       <div id="menu">
         <h1><canvas id="logo" width="136" height="65">Johnny Danger</canvas></h1>
         <button class="primary" data-action="start" data-icon="play" aria-label="Start game"></button>
+        <button hidden id="log" data-action="log" data-icon="map" aria-label="Deck log"></button>
         <button data-action="help" data-icon="pad" aria-label="Controls"></button>
       </div>
     </section>
@@ -37,6 +38,7 @@
         <button data-key="down" data-icon="down" aria-label="Climb down"></button>
       </div>
       <div id="actions">
+        <button hidden id="dash" data-key="dash" data-icon="dash" aria-label="Phase dash"></button>
         <button data-key="bomb" data-icon="bomb" aria-label="Bomb"></button>
         <button data-key="fire" data-icon="shot" aria-label="Shoot"></button>
         <button data-key="jump" data-icon="up" aria-label="Jump"></button>
@@ -45,20 +47,29 @@
     <div id="overlay" hidden>
       <section role="dialog" aria-modal="true" aria-labelledby="heading" id="panel">
         <h2 id="heading"></h2>
+        <canvas hidden id="departure" width="240" height="64" aria-label="Rescued crew aboard the escape shuttle"></canvas>
+        <div id="summary" class="hint" hidden></div>
+        <div id="chart" hidden>
+          <div id="tiles"></div>
+          <div id="details"></div>
+          <div id="perks"></div>
+        </div>
         <div id="help" hidden>
-          <div class="hint">Find the gold keycard on each deck and walk through the glowing door.</div>
+          <div class="hint">Grab the gold card and reach the airlock. Rescue the green bots to upgrade your suit. Each deck restores your supplies.</div>
           <table>
             <thead><tr><th></th><th>Keyboard</th><th>Gamepad</th></tr></thead>
             <tbody>
               <tr><th>Move</th><td>← → / A D</td><td>Stick / D-pad</td></tr>
               <tr><th>Climb</th><td>↑ ↓ / W S</td><td>Stick / D-pad</td></tr>
               <tr><th>Jump</th><td>Space</td><td>A</td></tr>
+              <tr><th>Drop</th><td>↓ + Space</td><td>Down + A</td></tr>
               <tr><th>Shoot ×6</th><td>X / J</td><td>X</td></tr>
               <tr><th>Bomb ×3</th><td>C / K</td><td>B</td></tr>
+              <tr><th>Dash · D7</th><td>Shift / Z</td><td>Y / RB</td></tr>
               <tr><th>Pause</th><td>Esc / P</td><td>Start</td></tr>
             </tbody>
           </table>
-          <div class="hint">On touchscreens use the arrows on the left and action buttons on the right.</div>
+          <div class="hint">Hold Jump near a blast from deck 3. Jump twice from deck 4. Dash through violet walls from deck 7. Touch controls support multiple fingers.</div>
         </div>
         <div id="options"></div>
       </section>

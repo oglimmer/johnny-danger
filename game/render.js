@@ -1,5 +1,5 @@
 import { print, icon } from './lettering.js'
-import { floorY } from './world.js'
+import { decks } from './world.js'
 const ink = '#070625',
   steel = '#687cb4',
   light = '#c7edff',
@@ -113,6 +113,15 @@ function astronaut(c, p, time) {
   c.scale(p.face, 1)
   const stride = p.ladder || Math.abs(p.vx) > 1 ? Math.round(Math.sin(p.walk) * 3) : 0
   const leg = p.ground || p.ladder ? stride : 3
+  if (p.boost > 0) {
+    for (const x of [-4, 3]) {
+      rect(c, x, 0, 4, Math.round(p.boost * 53), aqua)
+      rect(c, x + 1, 0, 2, Math.round(p.boost * 36), 'white')
+    }
+  }
+  if (p.dash > 0) {
+    for (let i = 0; i < 5; i++) rect(c, -20 - i * 4, -6 - i * 4, 24 + i * 4, 2, i % 2 ? '#fa61f6' : 'white')
+  }
   foot(c, -6 - leg, -7 - Math.max(0, leg))
   foot(c, 1 + leg, -7 + Math.min(0, leg) - (p.ground || p.ladder ? 0 : 1))
   const bob = p.ground ? (Math.abs(stride) > 1 ? 1 : 0) : 0
@@ -145,6 +154,28 @@ function alien(c, a, t) {
     c.restore()
   }
   sprite(c, creature, -9, -18 + Math.round(phase))
+  if (a.shell) {
+    sprite(
+      c,
+      [
+        '  #    #    #    #  ',
+        ' #p#  #p#  #p#  #p# ',
+        ' #pp##ppp##ppp##pp# ',
+        '#ssssssssssssssssss#',
+        '#pppppppppppppppppp#',
+        '#dd##############dd#',
+        '#dp#            #pd#',
+        '#dp#            #pd#',
+        '#dp##############pd#',
+        ' #pppppppppppppppp# ',
+        '  ################  ',
+      ],
+      -10,
+      -22,
+    )
+    rect(c, -8, -18, 16, 2, '#be3ee9')
+    rect(c, -9, -13, 18, 2, '#be3ee9')
+  }
   c.restore()
 }
 function ladder(c, [x, y, b]) {
@@ -246,57 +277,272 @@ function card(c, x, y) {
   rect(c, x + 7, y - 7, 7, 1, 'white')
   rect(c, x + 10, y - 10, 1, 7, 'white')
 }
-function hud(c, w) {
-  rect(c, 0, 0, 480, 26, '#050925e8')
+function crewBot(c, x, y, t) {
+  const bob = Math.round(Math.sin(t * 5))
+  glow(c, x, y - 10, 20, '#26ff9c88')
+  sprite(
+    c,
+    [
+      '     ###     ',
+      '     #t#     ',
+      '     #d#     ',
+      '  #########  ',
+      ' #wcccccccs# ',
+      ' #s#######b# ',
+      ' #s#tt#tt#b# ',
+      ' #s#tt#tt#b# ',
+      ' #s#######b# ',
+      ' ##sssssss## ',
+      '#cs#ttttt#sc#',
+      '#cs#udwdu#sc#',
+      ' ##bbbbbbs## ',
+      '   #######   ',
+      '    t   t    ',
+    ],
+    x - 6,
+    y - 16 + bob,
+  )
+  for (let i = 0; i < 3; i++) rect(c, x - 4 + i, y - 24 + i + bob, 9 - i * 2, 1, '#73ffad')
+}
+function relay(c, n, t) {
+  const x = n.x,
+    y = n.y - 13,
+    col = n.on ? '#5aff86' : n.type === 'shot' ? aqua : '#ff9524'
+  glow(c, x, y, 23, col + '66')
+  rect(c, x - 9, y - 12, 19, 24, ink)
+  rect(c, x - 12, y - 9, 25, 18, ink)
+  rect(c, x - 8, y - 11, 17, 22, col)
+  rect(c, x - 11, y - 8, 23, 16, col)
+  rect(c, x - 7, y - 9, 15, 18, ink)
+  rect(c, x - 9, y - 7, 19, 14, ink)
+  if (!n.on) {
+    icon(c, n.type, x, y, col)
+    if (t % 1 < 0.6) rect(c, x - 2, y - 14, 5, 2, '#fff')
+  } else
+    sprite(
+      c,
+      ['        gg', '       gg ', 'g     gg  ', 'gg   gg   ', ' gg gg    ', '  ggg     '],
+      x - 5,
+      y - 3,
+    )
+}
+function machinery(c, w) {
+  const t = w.time
+  for (const [x, top, bottom] of w.deck.walls || []) {
+    rect(c, x - 3, top, 7, bottom - top, '#b637dd80')
+    rect(c, x, top, 1, bottom - top, '#ffbafe')
+    for (let y = top + (Math.floor(t * 40) % 19); y < bottom; y += 19) {
+      icon(c, 'dash', x, y, '#fe6dff')
+    }
+    for (const y of [top, bottom - 5]) {
+      rect(c, x - 8, y, 17, 5, ink)
+      rect(c, x - 6, y + 1, 13, 3, '#ea64ff')
+    }
+  }
+  for (const [i, [x, y, width]] of w.deck.bridges?.entries() || []) {
+    const active = w.deck.sync ? w.powered : w.nodes[i].on
+    const color = w.nodes[i].type === 'shot' ? aqua : '#ffae37'
+    if (active) rect(c, x + 1, y, width - 2, 2, color)
+    else {
+      for (let j = 0; j < width - 4; j += 8) rect(c, x + j, y, 4, 2, color + 'b0')
+      for (const edge of [x, x + width - 4]) rect(c, edge, y, 4, 7, color)
+    }
+  }
+  for (const [x, y, width] of w.lifts) {
+    for (let j = 4; j < width - 6; j += 9) {
+      for (let k = 0; k < 4; k++) rect(c, x + j + k, y + 9 - k, 4, 1, gold)
+    }
+    glow(c, x + width / 2, y + 14, 12, '#33edff99')
+  }
+  for (const n of w.nodes) relay(c, n, t)
+  for (const v of w.vents) {
+    const x = v.x,
+      y = v.y
+    rect(c, x - 13, y - 2, 26, 6, ink)
+    const col = v.off ? steel : v.age < 1.6 ? '#bf7035' : Math.floor(t * 12) % 2 ? 'white' : '#ff5533'
+    for (let j = -10; j <= 10; j += 5) rect(c, x + j, y - 1, 3, 3, col)
+    if (v.off) continue
+    if (v.age >= 2.25) {
+      glow(c, x, y - 28, 42, '#ff5417aa')
+      for (let j = 0; j < 7; j++) {
+        const h = 57 + Math.round(6 * Math.sin(j + t * 38))
+        rect(c, x - 10 + j * 3, y - h, 3, h - 2, '#ff6035')
+        rect(c, x - 10 + j * 3, y - h + 10, 3, h - 12, j % 2 ? '#ffe170' : '#fff6b8')
+      }
+    } else if (v.age > 1.6) {
+      for (let j = 0; j < 10; j++)
+        rect(c, x + ((j * 7) % 20) - 9, y - 4 - (Math.floor(t * 35 + j * 6) % 37), 2, 3, col)
+    }
+  }
+  for (const s of w.sparks) {
+    c.globalAlpha = s.cool ? 0.18 : 1
+    glow(c, s.x, s.y, 20, '#ff6aff99')
+    for (let i = -9; i <= 9; i++) {
+      const d = Math.floor((10 - Math.abs(i)) * 0.7)
+      rect(c, s.x - d, s.y + i, d * 2 + 1, 1, d > 4 ? '#fff' : '#ff8aff')
+    }
+    c.globalAlpha = 1
+  }
+  if (w.syncTime && !w.powered) {
+    rect(c, 192, 132, 96, 5, ink)
+    rect(c, 193, 133, 94 * w.syncTime, 3, aqua)
+  }
+  if (w.flood < 269) {
+    const y = Math.floor(w.flood)
+    rect(c, 0, y, 480, 270 - y, '#cc1f42cc')
+    for (let x = 0; x < 480; x += 5)
+      rect(c, x, y + Math.round(2 * Math.sin(t * 7 + x * 0.18)), 5, 4, '#ffae22')
+  }
+}
+function sentinelArt(c, w) {
+  const b = w.boss
+  if (!b) return
+  const x = b.x,
+    y = Math.round(b.y),
+    t = w.time
+  if (b.cool < 0.48 && b.aim !== undefined) {
+    for (let d = 27; d < 500; d += 8)
+      rect(c, x + d * Math.cos(b.aim), y + d * Math.sin(b.aim), 3, 2, '#ff684f')
+  }
+  for (let side of [-1, 1]) {
+    for (let i = 0; i < 22; i++) {
+      const tx = x + side * (26 + 3 * i),
+        ty = y + Math.round(9 * Math.sin(i * 0.27 + t * 4)) + Math.floor(i * 0.36)
+      const size = 8 - Math.floor(i / 4)
+      rect(c, tx - size / 2, ty - size / 2, size + 2, size + 2, ink)
+      rect(c, tx - size / 2 + 1, ty - size / 2 + 1, size, size, i % 3 ? '#7b2170' : '#ee4588')
+      rect(c, tx - size / 2 + 1, ty - size / 2 + 1, 3, 1, '#ffabc9')
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const angle = t * 0.9 + (i * Math.PI) / 4
+    const u = Math.round(x + Math.cos(angle) * 29),
+      v = Math.round(y + Math.sin(angle) * 29)
+    rect(c, u - 6, v - 6, 13, 13, ink)
+    rect(c, u - 4, v - 4, 9, 9, steel)
+    rect(c, u - 3, v - 3, 7, 7, '#562662')
+    rect(c, u - 2, v - 2, 5, 5, '#ff4499')
+  }
+  for (const [r, col] of [
+    [29, ink],
+    [26, steel],
+    [23, '#670a47'],
+    [20, '#fe3189'],
+    [17, '#ffae43'],
+    [14, '#fff3c4'],
+    [9, ink],
+  ]) {
+    for (let i = -r; i <= r; i++) {
+      const h = Math.round(Math.sqrt(r * r - i * i))
+      rect(c, x + i, y - h, 1, 2 * h + 1, b.flash ? 'white' : col)
+    }
+  }
+  rect(c, x - 3, y - 7, 7, 14, b.cool < 0.48 ? '#ff3e27' : '#ff58a6')
+  rect(c, x - 5, y - 6, 4, 4, 'white')
+  for (let i = 0; i < 6; i++) rect(c, x - 27 + i * 9, y - 39, 7, 4, b.hp > i ? '#ff5881' : '#453b65')
+  for (const o of w.orbs) {
+    glow(c, o.x, o.y, 14, o.returning ? '#41ffffcc' : '#ff2828cc')
+    rect(c, o.x - 5, o.y - 5, 10, 10, o.returning ? aqua : '#ff452e')
+    rect(c, o.x - 3, o.y - 3, 6, 6, o.returning ? 'white' : '#ffe381')
+  }
+}
+function hud(c, w, device) {
+  rect(c, 0, 0, 480, 26, '#050925f5')
   rect(c, 0, 25, 480, 1, '#536dad')
   for (let i = 0; i < 3; i++) {
     c.save()
-    c.translate(11 + i * 17, 7)
+    c.translate(8 + i * 15, 7)
     c.scale(1.6, 1.6)
     if (i >= w.life) c.globalAlpha = 0.24
     sprite(c, heart, 0, 0)
     c.restore()
   }
-  sprite(c, blaster, 68, 9)
-  print(c, String(w.rounds), 88, 9, aqua, true)
-  icon(c, 'bomb', 112, 12, '#ffae46')
-  print(c, String(w.stock), 123, 9, '#ffcf53', true)
-  print(c, 'DECK 0' + (w.index + 1) + '/03', 201, 9, light, true)
-  print(c, w.hasKey ? 'EXIT OPEN' : 'FIND CARD', 300, 9, w.hasKey ? '#83ffbd' : gold, true)
+  sprite(c, blaster, 61, 9)
+  print(c, String(w.rounds), 81, 9, aqua, true)
+  icon(c, 'bomb', 103, 12, '#ffae46')
+  print(c, String(w.stock), 114, 9, '#ffcf53', true)
+  if (w.reload) rect(c, 61, 20, (25 * w.reload) / 2.2, 2, aqua)
+  if (w.refill) rect(c, 99, 20, (22 * w.refill) / 3.5, 2, gold)
+  crewBot(c, 137, 20, w.time)
+  print(c, String(w.crew), 148, 9, '#66ff9e', true)
+  if (w.jets) icon(c, 'up', 177, 12, w.player.jet ? aqua : '#425180')
+  if (w.phase) icon(c, 'dash', 195, 12, w.player.charge ? '#ff83ef' : '#425180')
+  const title = String(w.index + 1).padStart(2, '0') + ' / ' + String(decks.length)
+  print(c, title, 211, 4, light, true)
+  print(c, w.time.toFixed(1) + 's', 211, 15, '#99b6e4')
+  print(c, w.objective, 279, 9, w.hasKey ? '#83ffbd' : gold, true)
+  rect(c, 0, 258, 480, 12, '#070824')
+  let note = w.notice ? w.message : w.deck.tip
+  if (!w.notice && w.index === 6) {
+    const button = device === 'touch' ? 'Pink arrows' : device === 'pad' ? 'Y or RB' : 'Shift or Z'
+    note = button + ' / Dash through violet walls and shells'
+  }
+  if (!w.notice && w.index === 0 && w.time % 10 > 5)
+    note = 'Rescue the green bot for suit upgrades / Finish to save'
+  if (w.flood < 270 && !w.notice) note = 'Meltdown / Climb to the exit'
+  print(c, note, Math.round(240 - note.length * 3), 261, w.notice ? gold : light)
+  if (w.time < 3.2) {
+    const text = w.time < 1.6 && w.banner ? w.banner : w.deck.name
+    c.globalAlpha = Math.min(1, (3.2 - w.time) * 2)
+    const x = Math.floor(240 - text.length * 3.5)
+    rect(c, x - 7, 29, text.length * 7 + 14, 15, '#040722e8')
+    print(c, text, x, 33, aqua, true)
+    c.globalAlpha = 1
+  }
 }
-export function render(c, w, background) {
+export function render(c, w, background, device) {
   const t = w.time
   c.save()
   if (w.shake) c.translate(Math.round(Math.sin(t * 139) * 2), Math.round(Math.cos(t * 173) * 2))
   c.drawImage(background, 0, 0, 480, 270)
   for (let i = 0; i < 22; i++) {
     c.globalAlpha = 0.4 + 0.4 * Math.sin(t * 2 + i)
-    rect(c, 77 + ((i * 83) % 330), 57 + ((i * 53) % 117), 1, 1, 'white')
+    const y = 57 + ((i * 53) % 117)
+    rect(
+      c,
+      77 + ((i * 83) % 330),
+      w.index < 3 ? y : 40 + ((y * 3 - (Math.floor(t * 12) % 180)) % 180),
+      1,
+      1,
+      ['white', '#ffc864', '#7fffd9', '#ffc6ff'][Math.floor(w.index / 3)],
+    )
   }
   c.globalAlpha = 1
   door(c, w.deck.exit, w.open)
-  for (const surface of w.surfaces) platform(c, surface)
-  for (const l of w.deck.ladders) ladder(c, l)
-  rect(c, 0, floorY + 13, 480, 12, ink)
-  for (let x = 0; x < 480; x += 32) {
-    rect(c, x + 1, 261, 30, 9, '#222950')
-    rect(c, x + 3, 263, 26, 3, '#504c77')
-    for (let i = 0; i < 5; i++) rect(c, x + 6 + i * 5, 263, 2, 4, ink)
+  for (const [x, y, width] of w.surfaces) platform(c, [Math.round(x), Math.round(y), width])
+  for (const l of w.deck.ladders || []) ladder(c, l)
+  machinery(c, w)
+  if (!w.hasKey && w.deck.key) {
+    const [x, y] = w.deck.key
+    card(c, x, y - 17 + Math.round(3 * Math.sin(t * 3)))
+    if (!w.powered) {
+      rect(c, x - 13, y - 29, 26, 24, '#1c154496')
+      for (let i = -12; i <= 12; i += 6) rect(c, x + i, y - 29, 1, 24, '#ff708a')
+    }
   }
-  if (!w.hasKey) card(c, w.deck.key[0], w.deck.key[1] - 17 + Math.round(3 * Math.sin(t * 3)))
+  if (!w.rescued) crewBot(c, ...w.deck.crew, t)
   for (const a of w.aliens) alien(c, a, t)
-  astronaut(c, w.player, t)
+  sentinelArt(c, w)
+  const p = w.player
+  if (w.shield) {
+    c.strokeStyle = '#65ffdfa8'
+    c.beginPath()
+    c.arc(p.x, p.y - 14, 19, 0, Math.PI * 2)
+    c.stroke()
+  }
+  astronaut(c, p, t)
   for (const s of w.shots) {
     glow(c, s.x, s.y, 15, '#2affffca')
-    rect(c, s.x - 6, s.y - 2, 12, 4, aqua)
+    rect(c, s.x - 6, s.y - 2, 12, 4, w.pierce ? '#ff60fa' : aqua)
     rect(c, s.x - 5, s.y - 1, 10, 2, 'white')
   }
   for (const b of w.bombs) {
     if (b.t > 0) {
       icon(c, 'bomb', Math.round(b.x), Math.round(b.y) - 7, ((b.t * 12) | 0) % 2 ? '#ff3030' : '#ffbe12')
+      rect(c, b.x - 6, b.y - 17, (12 * b.t) / 1.35, 2, gold)
     } else {
       c.beginPath()
-      c.arc(b.x, b.y - 5, Math.min(83, -b.t * 430), 0, Math.PI * 2)
+      c.arc(b.x, b.y - 5, Math.min(b.radius, -b.t * 560), 0, Math.PI * 2)
       c.strokeStyle = gold
       c.lineWidth = 3
       c.globalAlpha = 1 + b.t / 0.27
@@ -308,5 +554,51 @@ export function render(c, w, background) {
   }
   for (const d of w.dust) rect(c, Math.round(d.x), Math.round(d.y), 2, 2, d.color)
   c.restore()
-  hud(c, w)
+  hud(c, w, device)
+}
+
+// The shuttle carries one lit passenger window for each rescued robot.
+export function departure(c, count, t) {
+  rect(c, 0, 0, 240, 64, '#040622')
+  glow(c, 215, 100, 100, '#7344ff')
+  for (let i = 0; i < 55; i++) {
+    const x = 239 - Math.floor((i * 73 + t * (14 + (i % 5) * 11)) % 240)
+    rect(c, x, (i * 53) % 64, 1 + (i % 3), 1, i % 3 ? '#5158b1' : light)
+  }
+  c.save()
+  c.translate(24 + Math.round(9 * Math.sin(t * 0.6)), Math.round(3 * Math.sin(t * 2)))
+  for (const s of [-1, 1]) {
+    c.save()
+    c.translate(0, 32)
+    c.scale(1, s)
+    for (let i = 0; i < 14; i++) {
+      rect(c, 44 - i, 10 + i, 42 - i * 2, 1, i < 11 ? steel : '#fa384d')
+    }
+    rect(c, 27, 9, 38, 10, ink)
+    rect(c, 31, 11, 32, 6, '#a1b5db')
+    rect(c, 29, 10, 6, 9, '#fe374f')
+    const length = 19 + Math.round(5 * Math.sin(t * 40))
+    rect(c, 29 - length, 12, length, 5, aqua)
+    rect(c, 34 - length, 13, length - 5, 3, 'white')
+    c.restore()
+  }
+  for (let row = -13; row <= 13; row++) {
+    const d = Math.abs(row)
+    rect(c, 40 + d, 32 + row, 155 - d * 3, 1, row > 7 ? steel : row > 5 ? '#ed2744' : light)
+  }
+  rect(c, 53, 24, 112, 13, ink)
+  for (let i = 0; i < 12; i++) {
+    const x = 55 + i * 9
+    rect(c, x, 26, 7, 9, '#272c5b')
+    if (i < count) {
+      rect(c, x, 28, 7, 6, '#affff2')
+      rect(c, x + 1, 29, 5, 4, ink)
+      if ((t + i * 0.35) % 3 < 2.8) {
+        rect(c, x + 2, 30, 1, 2, aqua)
+        rect(c, x + 4, 30, 1, 2, aqua)
+      }
+    }
+  }
+  for (let i = 0; i < 8; i++) rect(c, 168, 25 + i, 9 + i * 2, 1, i < 2 ? aqua : '#2b4c91')
+  c.restore()
 }
